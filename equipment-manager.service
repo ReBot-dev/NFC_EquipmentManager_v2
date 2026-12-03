@@ -1,7 +1,7 @@
 [Unit]
 Description=Equipment Manager NFC Server
-After=network.target pcscd.service
-Wants=pcscd.service
+After=network-online.target pcscd.service
+Wants=network-online.target pcscd.service
 
 [Service]
 Type=simple
@@ -10,6 +10,10 @@ User=root
 # Update these paths to match your installation
 WorkingDirectory=/home/khadas/Equipment_Manager_v2/backend
 ExecStart=/home/khadas/Equipment_Manager_v2/venv/bin/python -m uvicorn main:app --host 0.0.0.0 --port 8000
+# Slack tokens and other settings (see equipment-manager.env.example); '-' = optional
+EnvironmentFile=-/etc/equipment-manager.env
+# Creates /var/lib/equipment-manager for the reminder state file
+StateDirectory=equipment-manager
 Restart=always
 RestartSec=5
 

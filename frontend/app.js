@@ -189,6 +189,7 @@ function waitForNfc(message, callback, ignoreIdm = null) {
 
         nfcEventSource.close();
         nfcEventSource = null;
+        showCardReadFeedback();
         callback(data.idm);
     };
 
@@ -196,6 +197,42 @@ function waitForNfc(message, callback, ignoreIdm = null) {
         nfcEventSource.close();
         nfcEventSource = null;
     };
+}
+
+// Immediate "card read" feedback (the reader's own LED is easy to miss).
+// Looking the card up in the sheet takes a moment, so tell people right away
+// that they can take the card off the reader.
+let nfcToastTimer = null;
+
+function showCardReadFeedback() {
+    const toast = document.getElementById('nfc-toast');
+    toast.innerHTML = '✓ 読み取りました。カードを離してください<br><small>Card read. You can remove it.</small>';
+    toast.classList.add('show');
+    clearTimeout(nfcToastTimer);
+    nfcToastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+
+    document.getElementById('nfc-prompt').innerHTML = '確認しています…<br><small>Checking...</small>';
+    playReadBeep();
+}
+
+function playReadBeep() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        playReadBeep.ctx = playReadBeep.ctx || new AudioCtx();
+        const ctx = playReadBeep.ctx;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 1320;
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+    } catch (e) {
+        // Sound is a bonus; the on-screen message is enough
+    }
 }
 
 // First card handler

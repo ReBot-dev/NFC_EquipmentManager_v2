@@ -201,3 +201,33 @@ input:focus, textarea:focus {
 small {
     color: #888;
 }
+
+/* --- "Card read" toast --- */
+.nfc-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 40px;
+    transform: translate(-50%, 20px);
+    padding: 18px 32px;
+    border-radius: 12px;
+    background: #2e7d32;
+    color: white;
+    font-size: 24px;
+    font-weight: bold;
+    text-align: center;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s, transform 0.15s;
+    z-index: 1000;
+}
+
+.nfc-toast small {
+    font-size: 16px;
+    font-weight: normal;
+}
+
+.nfc-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}

@@ -71,6 +71,29 @@ class SheetsManager:
         rows.reverse()
         return rows
 
+    def get_borrow_rows(self) -> list[list[str]]:
+        """Raw rows of 貸出中一覧 without the header (登録日, 申請者, 物品名, 返却予定日)."""
+        ws = self.spreadsheet.worksheet("貸出中一覧")
+        return ws.get_all_values()[1:]
+
+    def get_employee_directory(self) -> dict:
+        """{name: {"email": ..., "slack_id": ...}} from 社員マスタ (A: name, C: email, D: SlackID)."""
+        ws = self.spreadsheet.worksheet("社員マスタ")
+        directory = {}
+        for row in ws.get_all_values()[1:]:
+            row = row + ["", "", "", ""]
+            name = row[0].strip()
+            if name:
+                directory[name] = {"email": row[2].strip(), "slack_id": row[3].strip()}
+        return directory
+
+    def set_employee_slack_id(self, name: str, slack_id: str):
+        """Write the Slack user ID into column D of the employee's row."""
+        ws = self.spreadsheet.worksheet("社員マスタ")
+        cell = ws.find(name, in_column=1)
+        if cell:
+            ws.update_cell(cell.row, 4, slack_id)
+
     # --- Card identification ---
 
     def identify_card(self, idm: str) -> dict:
