@@ -7,26 +7,45 @@ NFC card detection is streamed to the browser via SSE (Server-Sent Events).
 
 import asyncio
 import json
+import logging
 
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from config import CREDENTIALS_FILE, SPREADSHEET_NAME
+from config import (CREDENTIALS_FILE, SPREADSHEET_NAME, SPREADSHEET_URL,
+                    SLACK_BOT_TOKEN, SLACK_APP_TOKEN, REMIND_TIME, STATE_DIR)
 from sheets import SheetsManager
 from nfc_reader import NfcReader
+from slack_notify import SlackNotifier
+from reminder import Reminder
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+log = logging.getLogger("equipment-manager")
 
 # --- App initialization ---
 app = FastAPI()
 sheets = SheetsManager(CREDENTIALS_FILE, SPREADSHEET_NAME)
 nfc = NfcReader()
+notifier = SlackNotifier(SLACK_BOT_TOKEN, sheets)
+reminder = Reminder(sheets, notifier, STATE_DIR, REMIND_TIME)
 
 
 @app.on_event("startup")
 def startup():
-    """Start NFC reader monitoring thread on server startup."""
+    """Start NFC monitoring, the daily reminder and Slack slash commands."""
     nfc.start()
+    if not notifier.enabled:
+        log.info("SLACK_BOT_TOKEN is not set; Slack notifications are off")
+        return
+    reminder.start()
+    if SLACK_APP_TOKEN:
+        try:
+            from slack_commands import start_socket_mode
+            start_socket_mode(SLACK_APP_TOKEN, SLACK_BOT_TOKEN, sheets, SPREADSHEET_URL)
+        except Exception as e:
+            log.warning("Slack Socket Mode could not start: %s", e)
 
 
 # --- Request models ---
@@ -147,8 +166,9 @@ def get_item_status(item_name: str):
 # --- POST endpoints ---
 
 @app.post("/api/register/employee")
-def register_employee(data: EmployeeRegister):
+def register_employee(data: EmployeeRegister, background: BackgroundTasks):
     sheets.register_employee(data.idm, data.name, data.email)
+    background.add_task(notifier.on_employee_registered, data.name, data.email)
     return {"status": "ok", "message": f"{data.name}の登録が完了しました"}
 
 
@@ -159,8 +179,9 @@ def register_item(data: ItemRegister):
 
 
 @app.post("/api/borrow")
-def submit_borrow(data: BorrowRequest):
+def submit_borrow(data: BorrowRequest, background: BackgroundTasks):
     sheets.submit_borrow(data.employee_name, data.item_name, data.return_date)
+    background.add_task(notifier.on_borrow, data.employee_name, data.item_name, data.return_date)
     return {
         "status": "ok",
         "message": f"{data.employee_name}が{data.item_name}を借りました（返却予定: {data.return_date}）",
@@ -168,8 +189,9 @@ def submit_borrow(data: BorrowRequest):
 
 
 @app.post("/api/return")
-def return_item(data: ReturnRequest):
+def return_item(data: ReturnRequest, background: BackgroundTasks):
     sheets.return_item(data.item_name, data.borrower, data.scheduled_date)
+    background.add_task(notifier.on_return, data.borrower, data.item_name)
     return {"status": "ok", "message": f"{data.item_name}の返却が完了しました"}
 
 

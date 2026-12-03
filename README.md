@@ -137,6 +137,21 @@ sudo systemctl start equipment-manager
 
 ---
 
+## Slack 通知（任意）/ Slack Notifications (optional)
+
+貸出・返却・社員証登録のときに本人へ Slack DM を送り、返却予定日の当日と期限切れの貸出には毎日 1 回催促します。`/help` で使い方、`/help list` で貸出中の一覧を返します（Socket Mode を使うので、サーバーに外から届く URL は不要です）。
+
+Sends Slack DMs on borrow, return and registration, a daily reminder for loans due today or overdue, and answers `/help` and `/help list` over Socket Mode (no public URL needed).
+
+1. Slack アプリに Bot Token Scopes `chat:write`, `users:read`, `users:read.email` を付け、Bot トークン（`xoxb-`）を控える
+2. Socket Mode を有効にし、`connections:write` の App-Level Token（`xapp-`）を作る。Slash Commands に `/help` を登録する
+3. `pip install slack_sdk`
+4. `sudo install -m 600 equipment-manager.env.example /etc/equipment-manager.env` で設定ファイルを作り、トークンを書いて `sudo systemctl restart equipment-manager`
+
+`SLACK_BOT_TOKEN` が空なら Slack 連携は動きません。テストは `python -m unittest discover -s tests` です。
+
+---
+
 ## 依存ライブラリ / Dependencies
 
 | ライブラリ / Library | 用途 / Purpose |
